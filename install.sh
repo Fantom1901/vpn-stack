@@ -15,7 +15,7 @@ fi
 
 # 2. Установка Docker (если не установлен)
 if ! command -v docker &> /dev/null; then
-  curl -fsSL https://docker.com | sh
+  curl -fsSL https://get.docker.com | sh
 fi
 
 mkdir -p ~/vpn/data
