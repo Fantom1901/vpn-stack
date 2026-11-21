@@ -1,18 +1,12 @@
 # 3x-ui VPN Stack
 
-Чистый Docker-стек для быстрого развёртывания и миграции `3x-ui` (VLESS Reality + XHTTP + Hysteria2) с BBR и автообновлением SSL-сертификатов Let's Encrypt.
+Docker-стек для быстрого развёртывания или миграции `3x-ui` (VLESS Reality + XHTTP + Hysteria2) с BBR и автообновлением SSL-сертификатов Let's Encrypt.
 
-## Миграция со старого сервера (в один клик)
+## Установка или миграция на новый сервер
 
-1. В панели DNS (DuckDNS) направь домен на IP нового сервера.
-2. Склонируй репозиторий и запусти скрипт миграции:
+1. Направь домен в DuckDNS на IP нового сервера.
+2. Запусти установщик:
    ```bash
-   git clone git@github.com:Fantom1901/vpn-stack.git ~/vpn && cd ~/vpn && ./migrate.sh
+   git clone git@github.com:Fantom1901/vpn-stack.git ~/vpn && cd ~/vpn && ./install.sh
    ```
-   *(Скрипт сам зайдёт по SSH на старый сервер, безопасно заберёт `x-ui.db` и `.env`, выпустит SSL-сертификат и поднимет контейнер).*
-
-## Чистая установка с нуля
-
-```bash
-git clone git@github.com:Fantom1901/vpn-stack.git ~/vpn && cd ~/vpn && ./install.sh
-```
+   Скрипт спросит, нужно ли перенести базу `x-ui.db` со старого сервера по SSH, или развернёт чистый инстанс.

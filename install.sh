@@ -1,10 +1,10 @@
 #!/bin/bash
 set -e
 
-echo "=== Настройка VPN-сервера (3x-ui + Docker) ==="
+echo "=== Развёртывание VPN-сервера (3x-ui + Docker) ==="
 
-read -p "Введи домен (например, example.duckdns.org): " DOMAIN
-read -p "Введи секретный путь для панели (например, MySecretPath123): " BASE_PATH
+read -p "Перенести базу и настройки со старого сервера по SSH? (y/n): " DO_MIGRATE < /dev/tty
+read -p "Твой домен (например, nixadev.duckdns.org): " DOMAIN < /dev/tty
 
 # 1. Включение BBR
 if ! grep -q "net.ipv4.tcp_congestion_control=bbr" /etc/sysctl.conf; then
@@ -18,17 +18,37 @@ if ! command -v docker &> /dev/null; then
   curl -fsSL https://docker.com | sh
 fi
 
-# 3. Создание .env и настройка скрипта сертификатов
-mkdir -p data
-cat << ENVEOF > .env
+mkdir -p ~/vpn/data
+cd ~/vpn
+
+# 3. Миграция или чистая настройка
+if [[ "$DO_MIGRATE" =~ ^[Yy]$ ]]; then
+  read -p "IP или хост старого сервера: " OLD_HOST < /dev/tty
+  read -p "SSH-порт старого сервера (по умолчанию 22): " OLD_PORT < /dev/tty
+  OLD_PORT=${OLD_PORT:-22}
+  read -p "Пользователь (по умолчанию root): " OLD_USER < /dev/tty
+  OLD_USER=${OLD_USER:-root}
+
+  echo "Останавливаем старый x-ui и забираем x-ui.db и .env..."
+  ssh -p "${OLD_PORT}" "${OLD_USER}@${OLD_HOST}" "cd ~/vpn && docker compose stop x-ui" || true
+  scp -P "${OLD_PORT}" "${OLD_USER}@${OLD_HOST}:~/vpn/data/x-ui.db" ~/vpn/data/x-ui.db
+  scp -P "${OLD_PORT}" "${OLD_USER}@${OLD_HOST}:~/vpn/.env" ~/vpn/.env || true
+fi
+
+if [ ! -f ~/vpn/.env ]; then
+  read -p "Введи секретный путь для панели (XUI_WEB_BASE_PATH): " BASE_PATH < /dev/tty
+  cat << ENVEOF > ~/vpn/.env
 DOMAIN=${DOMAIN}
 XUI_WEB_BASE_PATH=${BASE_PATH}
 ENVEOF
+fi
 
+source ~/vpn/.env
+
+# 4. Настройка автообновления сертификата и выпуск SSL
 sed -i "s/nixadev.duckdns.org/${DOMAIN}/g" renew-cert.sh
 chmod +x renew-cert.sh
 
-# 4. Первичный выпуск сертификата (если его ещё нет в data/)
 if [ ! -f data/fullchain.pem ]; then
   echo "Выпускаем SSL-сертификат для ${DOMAIN}..."
   docker run --rm -p 80:80 -v "$(pwd)/certbot:/etc/letsencrypt" certbot/certbot certonly --standalone -d "${DOMAIN}" --non-interactive --agree-tos --register-unsafely-without-email
@@ -36,10 +56,9 @@ if [ ! -f data/fullchain.pem ]; then
   cp "certbot/live/${DOMAIN}/privkey.pem" data/
 fi
 
-# 5. Добавление автообновления сертификата в cron
-(crontab -l 2>/dev/null | grep -v "renew-cert.sh"; echo "0 4 1 * * $(pwd)/renew-cert.sh >> /var/log/vpn-cert-renew.log 2>&1") | crontab -
+(crontab -l 2>/dev/null | grep -v "renew-cert.sh"; echo "0 4 1 * * /root/vpn/renew-cert.sh >> /var/log/vpn-cert-renew.log 2>&1") | crontab -
 
-# 6. Запуск контейнера
+# 5. Запуск контейнера
 docker compose up -d
 
-echo "=== Готово! Панель доступна по адресу: https://${DOMAIN}:2053/${BASE_PATH}/ ==="
+echo "=== Готово! Панель доступна по адресу: https://${DOMAIN}:2053/${XUI_WEB_BASE_PATH}/ ==="
