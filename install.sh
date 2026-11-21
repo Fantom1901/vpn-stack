@@ -62,4 +62,4 @@ fi
 # 5. Запуск контейнера
 docker compose up -d
 
-echo "=== Готово! Панель доступна по адресу: https://${DOMAIN}:2053/${XUI_WEB_BASE_PATH}/ ==="
+echo "=== Готово! Панель доступна по адресу: https://${DOMAIN}:8443/${XUI_WEB_BASE_PATH}/ ==="
